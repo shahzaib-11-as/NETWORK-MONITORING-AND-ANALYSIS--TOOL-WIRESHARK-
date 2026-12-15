@@ -1,0 +1,63 @@
+# TShark / Wireshark / tcpdump command and filter reference
+# Lab addresses: Kali 192.168.206.128, Metasploitable 192.168.206.129
+# Check your interface first: ip addr
+
+## Capture
+sudo tshark -i eth0 -f "host 192.168.206.129" -c 500 -w ~/network-traffic-project/captures/lab_capture.pcapng
+sudo tcpdump -i eth0 host 192.168.206.129 -w ~/network-traffic-project/captures/tcpdump_capture.pcap
+sudo tcpdump -i eth0 port 53
+sudo tcpdump -i eth0 tcp port 80
+
+## Read / summarize captures
+tshark -r captures/lab_capture.pcapng
+capinfos captures/lab_capture.pcapng
+tshark -r captures/lab_capture.pcapng -q -z io,phs
+tcpdump -r captures/tcpdump_capture.pcap
+
+## Wireshark display filters (paste into filter bar)
+ip.addr == 192.168.206.129
+ip.src == 192.168.206.129
+ip.dst == 192.168.206.129
+tcp
+udp
+icmp
+dns
+http
+tls
+tcp.port == 80
+tcp.port == 443
+tcp.flags.syn == 1 && tcp.flags.ack == 0
+tcp.analysis.retransmission
+tcp.flags.reset == 1
+dns.flags.response == 0
+http.request
+
+## TShark display filters (-Y)
+tshark -r captures/lab_capture.pcapng -Y "ip.addr == 192.168.206.129"
+tshark -r captures/lab_capture.pcapng -Y "tcp"
+tshark -r captures/lab_capture.pcapng -Y "icmp"
+tshark -r captures/lab_capture.pcapng -Y "dns.flags.response == 0"
+tshark -r captures/lab_capture.pcapng -Y "http.request"
+tshark -r captures/lab_capture.pcapng -Y "tls"
+tshark -r captures/lab_capture.pcapng -Y "tcp.flags.syn == 1 && tcp.flags.ack == 0"
+
+## Extract useful fields
+tshark -r captures/lab_capture.pcapng -Y "ip" -T fields -e frame.number -e ip.src -e ip.dst -e ip.proto
+tshark -r captures/lab_capture.pcapng -Y "tcp" -T fields -e frame.number -e ip.src -e tcp.srcport -e ip.dst -e tcp.dstport -e tcp.flags
+tshark -r captures/lab_capture.pcapng -Y "dns" -T fields -e frame.number -e ip.src -e dns.qry.name -e dns.flags.response
+tshark -r captures/lab_capture.pcapng -Y "http.request" -T fields -e frame.number -e ip.src -e http.host -e http.request.method -e http.request.uri
+
+## Count filtered packets (pipe to wc)
+tshark -r captures/lab_capture.pcapng -Y "tcp" | wc -l
+tshark -r captures/lab_capture.pcapng -Y "ip.addr == 192.168.206.129" | wc -l
+
+## Follow TCP stream / GUI
+wireshark captures/lab_capture.pcapng
+# In Wireshark: right-click a TCP packet > Follow > TCP Stream
+
+## Interpretation cautions
+- A SYN packet alone is not proof of scanning.
+- Retransmissions can result from loss, congestion, or capture conditions.
+- RST packets can be normal application behavior.
+- HTTPS/TLS payloads are normally encrypted; metadata may still be visible.
+- A filter returning zero packets may simply mean that protocol is absent from this capture.
